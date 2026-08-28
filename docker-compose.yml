@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: contextsync
+      POSTGRES_PASSWORD: contextsync
+      POSTGRES_DB: contextsync
+    ports:
+      - "5433:5432"          # 5433 on the host, so a local postgres still works
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U contextsync"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  core:
+    build: ./core
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://contextsync:contextsync@postgres:5432/contextsync
+    volumes:
+      - ./core:/app         # bind-mount + --reload: prompt edits land in ~1s
+      - ./dashboard:/app/dashboard   # single-page UI, served by core at /
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mcp-server:
+    build: ./mcp-server
+    environment:
+      CORE_API_URL: http://core:8000
+      PORT: "8081"
+    volumes:
+      - ./mcp-server:/app
+      - /app/node_modules   # keep the image's install, don't let the mount hide it
+    command: npx tsx watch src/http.ts
+    ports:
+      - "8081:8081"
+    depends_on:
+      - core
+
+volumes:
+  pgdata:

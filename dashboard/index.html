@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ContextSync</title>
+<style>
+  :root {
+    --bg:        #0A1315;
+    --surface:   #0F1B1E;
+    --surface-2: #13232700;
+    --border:    #1C2E32;
+    --border-lo: #16262A;
+    --text:      #F4F7F6;
+    --text-2:    #C8D3D2;
+    --dim:       #7A8D92;
+    --dim-2:     #5A6B70;
+    --green:     #4ADE80;
+    --salmon:    #FF8F7E;
+    --amber:     #E9A23B;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── window chrome ───────────────────────────────────────────── */
+  .chrome {
+    display: flex; align-items: center; gap: 14px;
+    height: 38px; padding: 0 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .dots { display: flex; gap: 8px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .dot.r { background: #FF5F57; }
+  .dot.y { background: #FEBC2E; }
+  .dot.g { background: #28C840; }
+
+  .chrome-title {
+    flex: 1; text-align: center;
+    color: var(--dim); font-size: 12px; letter-spacing: .04em;
+  }
+  .chrome-title b { color: var(--text-2); font-weight: 500; }
+
+  .btn-amber {
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    background: transparent;
+    font: inherit; font-size: 11px;
+    padding: 3px 10px; border-radius: 5px;
+    cursor: pointer; letter-spacing: .03em;
+    transition: background .12s;
+  }
+  .btn-amber:hover { background: rgba(233,162,59,.12); }
+  .btn-amber.live { opacity: .55; }
+
+  /* ── scope tabs ──────────────────────────────────────────────── */
+  .tabs {
+    display: flex; align-items: stretch; gap: 1px;
+    padding: 10px 14px 0;
+    overflow-x: auto;
+  }
+  .tab {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 13px;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    background: transparent;
+    color: var(--dim);
+    font: inherit; font-size: 12px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .tab:hover { color: var(--text-2); }
+  .tab.active {
+    background: #FFFFFF;             /* inverted block = current selection */
+    color: #0A1315;
+    border-color: #FFFFFF;
+    font-weight: 500;
+  }
+  .tab .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
+  .tab.warn .pip { border-radius: 2px; background: var(--salmon); }
+  .tab.active .pip { background: #16A34A; }
+  .tab.active.warn .pip { background: #D9563F; }
+
+  .tabs-rule { border-bottom: 1px solid var(--border); margin: 0 14px 20px; }
+
+  main { padding: 0 14px 60px; max-width: 1180px; }
+
+  /* ── section headers ─────────────────────────────────────────── */
+  h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--dim); font-size: 12px; margin-top: 3px; }
+  .sec { margin-top: 30px; }
+  .sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .sec-head h2 { font-size: 12px; font-weight: 600; margin: 0; letter-spacing: .06em; text-transform: uppercase; }
+  .sec-head .note { color: var(--dim); font-size: 11.5px; }
+
+  /* ── conflicts ───────────────────────────────────────────────── */
+  .conflict {
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--salmon);
+    border-radius: 4px;
+    margin-bottom: 10px;
+    background: var(--surface);
+  }
+  .conflict-top {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 9px 13px; border-bottom: 1px solid var(--border-lo);
+  }
+  .conflict-subject { color: var(--salmon); font-weight: 500; }
+  .conflict-why { color: var(--dim-2); font-size: 11.5px; flex: 1;
+                  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; }
+  .side { padding: 11px 13px; }
+  .side + .side { border-left: 1px solid var(--border-lo); }
+  .side-tag { color: var(--dim); font-size: 11px; margin-bottom: 5px; }
+  .side-tag b { color: var(--text-2); font-weight: 500; }
+  .side-val { color: var(--text-2); }
+  .standing { color: var(--green); font-size: 10.5px; letter-spacing: .04em; }
+
+  .actions { display: flex; gap: 7px; padding: 10px 13px; border-top: 1px solid var(--border-lo); flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border); background: transparent; color: var(--text-2);
+    font: inherit; font-size: 11.5px; padding: 4px 11px; border-radius: 4px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--dim); color: var(--text); }
+  .btn.pick:hover { background: #FFFFFF; color: #0A1315; border-color: #FFFFFF; }
+  .btn.ghost { color: var(--dim-2); }
+
+  /* ── atoms table ─────────────────────────────────────────────── */
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; font-weight: 500; font-size: 10.5px; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--dim-2);
+    padding: 0 12px 7px 0; border-bottom: 1px solid var(--border);
+  }
+  tbody td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--border-lo); vertical-align: top; }
+  tbody tr:hover td { background: rgba(255,255,255,.022); }
+  .t-type   { color: var(--dim); font-size: 11px; letter-spacing: .04em; white-space: nowrap; }
+  .t-type[data-t="open_question"] { color: var(--salmon); }
+  .t-type[data-t="constraint"]    { color: var(--amber); }
+  .t-type[data-t="decision"]      { color: var(--text-2); }
+  .t-subject { color: var(--text); white-space: nowrap; }
+  .t-value   { color: var(--text-2); width: 100%; }
+  .t-meta    { color: var(--dim-2); font-size: 11.5px; white-space: nowrap; }
+  .conf { color: var(--green); font-size: 10.5px; }
+
+  /* ── footer ──────────────────────────────────────────────────── */
+  .footer {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 14px;
+    background: var(--surface); border-top: 1px solid var(--border);
+  }
+  .count {
+    background: #FFFFFF; color: #0A1315;
+    padding: 3px 11px; border-radius: 4px;
+    font-size: 11.5px; font-weight: 600;
+  }
+  .count.warn { background: var(--salmon); }
+  .foot-note { color: var(--dim-2); font-size: 11.5px; }
+  .foot-right { margin-left: auto; color: var(--dim-2); font-size: 11.5px; display: flex; align-items: center; gap: 7px; }
+
+  .empty { color: var(--dim); padding: 26px 0; }
+  .err { color: var(--salmon); padding: 26px 0; }
+</style>
+</head>
+<body>
+
+<div class="chrome">
+  <div class="dots"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i></div>
+  <div class="chrome-title"><b>contextsync</b> — shared context</div>
+  <button class="btn-amber" id="live">● live</button>
+</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="tabs-rule"></div>
+
+<main>
+  <div id="head"></div>
+  <div id="body"><div class="empty">loading…</div></div>
+</main>
+
+<div class="footer">
+  <span class="count" id="count">—</span>
+  <span class="foot-note" id="footnote">active atoms in this scope</span>
+  <span class="foot-right"><i class="dot g" style="width:7px;height:7px"></i><span id="conn">connected</span></span>
+</div>
+
+<script>
+const API = "";
+let scopes = [], current = null, live = true, timer = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function get(path)      { const r = await fetch(API + path); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+async function post(path, b)  { const r = await fetch(API + path, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(b)}); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+
+function ago(iso) {
+  if (!iso) return "never";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60)    return Math.max(0, Math.round(s)) + "s ago";
+  if (s < 3600)  return Math.round(s / 60) + "m ago";
+  if (s < 86400) return Math.round(s / 3600) + "h ago";
+  return Math.round(s / 86400) + "d ago";
+}
+
+async function loadScopes() {
+  scopes = await get("/api/scopes");
+  const conflicts = await get("/api/conflicts?status=open");
+  const warned = new Set(conflicts.map(c => c.scope));
+
+  if (!current && scopes.length) current = scopes[0].scope;
+
+  document.getElementById("tabs").innerHTML = scopes.map(s => `
+    <button class="tab ${s.scope === current ? "active" : ""} ${warned.has(s.scope) ? "warn" : ""}"
+            data-scope="${esc(s.scope)}">
+      <i class="pip"></i>${esc(s.scope)}
+      <span style="opacity:.6">${s.active_atoms}</span>
+    </button>`).join("") || `<span class="empty" style="padding:6px 0">no scopes yet — push some context</span>`;
+
+  document.querySelectorAll(".tab").forEach(t =>
+    t.onclick = () => { current = t.dataset.scope; render(); });
+}
+
+async function render() {
+  if (!current) { document.getElementById("body").innerHTML = `<div class="empty">Nothing here yet. Run <b>python3 scripts/demo.py</b>.</div>`; return; }
+
+  let state, status;
+  try {
+    [state, status] = await Promise.all([
+      get(`/api/atoms?scope=${encodeURIComponent(current)}`),
+      get(`/api/scopes/${encodeURIComponent(current)}/status`),
+    ]);
+    document.getElementById("conn").textContent = "connected";
+  } catch (e) {
+    document.getElementById("body").innerHTML = `<div class="err">core unreachable — ${esc(e.message).slice(0,200)}</div>`;
+    document.getElementById("conn").textContent = "disconnected";
+    return;
+  }
+
+  const lc = status.last_commit;
+  document.getElementById("head").innerHTML = `
+    <h1>${esc(current)}</h1>
+    <div class="sub">
+      ${status.total_atoms} atoms · ${status.active_contributors.length} contributor${status.active_contributors.length === 1 ? "" : "s"}
+      ${lc ? ` · last commit ${ago(lc.created_at)} by ${esc(lc.author)} — ${esc(lc.message)}` : " · no commits yet"}
+    </div>`;
+
+  const parts = [];
+
+  if (state.open_conflicts.length) {
+    parts.push(`<div class="sec"><div class="sec-head">
+      <h2 style="color:var(--salmon)">Conflicts</h2>
+      <span class="note">${state.open_conflicts.length} unresolved — these subjects have no agreed answer</span>
+    </div>`);
+    for (const c of state.open_conflicts) {
+      parts.push(`
+      <div class="conflict">
+        <div class="conflict-top">
+          <span class="conflict-subject">${esc(c.subject)}</span>
+          <span class="conflict-why">${esc(c.reason || "")}</span>
+        </div>
+        <div class="sides">
+          <div class="side">
+            <div class="side-tag"><b>A</b> · ${esc(c.atom_a.author)} · <span class="standing">STANDING</span></div>
+            <div class="side-val">${esc(c.atom_a.value)}</div>
+          </div>
+          <div class="side">
+            <div class="side-tag"><b>B</b> · ${esc(c.atom_b.author)} · <span style="color:var(--dim-2)">PROPOSED</span></div>
+            <div class="side-val">${esc(c.atom_b.value)}</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn pick" data-c="${c.id}" data-r="pick_a">Keep A</button>
+          <button class="btn pick" data-c="${c.id}" data-r="pick_b">Take B</button>
+          <button class="btn ghost" data-c="${c.id}" data-r="dismiss">Not a conflict</button>
+        </div>
+      </div>`);
+    }
+    parts.push(`</div>`);
+  }
+
+  parts.push(`<div class="sec"><div class="sec-head">
+      <h2>Context</h2>
+      <span class="note">what an agent gets when it pulls this scope, dependencies first</span>
+    </div>`);
+
+  if (!state.atoms.length) {
+    parts.push(`<div class="empty">No atoms yet.</div>`);
+  } else {
+    parts.push(`<table>
+      <thead><tr><th>Type</th><th>Subject</th><th>Value</th><th>Author</th><th>V</th></tr></thead>
+      <tbody>${state.atoms.map(a => `
+        <tr>
+          <td class="t-type" data-t="${esc(a.type)}">${esc(a.type)}</td>
+          <td class="t-subject">${esc(a.subject)}</td>
+          <td class="t-value">${esc(a.value)}${a.confidence !== "agent_asserted" ? ` <span class="conf">${esc(a.confidence.replace("_"," "))}</span>` : ""}</td>
+          <td class="t-meta">${esc(a.author)}</td>
+          <td class="t-meta">${a.version}</td>
+        </tr>`).join("")}</tbody></table>`);
+  }
+  parts.push(`</div>`);
+
+  document.getElementById("body").innerHTML = parts.join("");
+
+  const count = document.getElementById("count");
+  count.textContent = `${state.atoms.length} Atom${state.atoms.length === 1 ? "" : "s"}`;
+  count.classList.toggle("warn", state.open_conflicts.length > 0);
+  document.getElementById("footnote").textContent = state.open_conflicts.length
+    ? `${state.open_conflicts.length} conflict${state.open_conflicts.length === 1 ? "" : "s"} blocking agreement in this scope`
+    : "active atoms in this scope · no open conflicts";
+
+  document.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = "…";
+    try {
+      await post(`/api/conflicts/${b.dataset.c}/resolve`,
+                 { resolution: b.dataset.r, resolved_by: "dashboard",
+                   reason: "resolved from the ContextSync dashboard" });
+      await refresh();
+    } catch (e) { alert(e.message); b.disabled = false; }
+  });
+}
+
+async function refresh() { await loadScopes(); await render(); }
+
+document.getElementById("live").onclick = () => {
+  live = !live;
+  const el = document.getElementById("live");
+  el.textContent = live ? "● live" : "○ paused";
+  el.classList.toggle("live", !live);
+  if (live) refresh();
+};
+
+setInterval(() => { if (live) refresh(); }, 4000);
+refresh();
+</script>
+</body>
+</html>
